@@ -88,6 +88,10 @@ const HUMAN_TARGET_PATHS = [
   'Targets/shakib.jpg'
 ];
 
+function isImageReady(img) {
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}
+
 let targetImageElements = [];
 
 function loadHumanTargetImages() {
@@ -98,6 +102,9 @@ function loadHumanTargetImages() {
       img.src = path;
       img.onload = () => {
         targetImageElements.push(img);
+        if (window.gameInstance && window.gameInstance.fruit && !isImageReady(window.gameInstance.fruit.currentImage)) {
+          window.gameInstance.fruit.assignRandomImage();
+        }
         resolve(img);
       };
       img.onerror = () => {
@@ -130,6 +137,9 @@ function loadSpecialDotImages() {
         // Only push once if duplicate paths resolve to the same image
         if (!specialDotImageElements.some((existing) => existing.src === img.src)) {
           specialDotImageElements.push(img);
+        }
+        if (window.gameInstance && window.gameInstance.specialDot && window.gameInstance.specialDot.active && !isImageReady(window.gameInstance.specialDot.currentImage)) {
+          window.gameInstance.specialDot.currentImage = img;
         }
         resolve(img);
       };
@@ -700,13 +710,16 @@ class Snake {
         ctx.strokeStyle = '#ffffff';
         ctx.stroke();
       } else {
+        let drawnSprite = false;
         if (index === 0) {
-          if (this.head) {
+          if (isImageReady(this.head)) {
             ctx.drawImage(this.head, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
+            drawnSprite = true;
           }
         } else if (index === this.body.length - 1) {
-          if (this.tail) {
+          if (isImageReady(this.tail)) {
             ctx.drawImage(this.tail, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
+            drawnSprite = true;
           }
         } else {
           const previous_block = {
@@ -718,33 +731,41 @@ class Snake {
             y: wrapDelta(this.body[index - 1].y - block.y, CELL_NUMBER)
           };
 
+          let bodySprite = null;
           if (previous_block.x === next_block.x) {
-            ctx.drawImage(sprites.body_vertical, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
+            bodySprite = sprites.body_vertical;
           } else if (previous_block.y === next_block.y) {
-            ctx.drawImage(sprites.body_horizontal, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
-          } else {
-            if (
-              (previous_block.x === -1 && next_block.y === -1) ||
-              (previous_block.y === -1 && next_block.x === -1)
-            ) {
-              ctx.drawImage(sprites.body_tl, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
-            } else if (
-              (previous_block.x === -1 && next_block.y === 1) ||
-              (previous_block.y === 1 && next_block.x === -1)
-            ) {
-              ctx.drawImage(sprites.body_bl, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
-            } else if (
-              (previous_block.x === 1 && next_block.y === -1) ||
-              (previous_block.y === -1 && next_block.x === 1)
-            ) {
-              ctx.drawImage(sprites.body_tr, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
-            } else if (
-              (previous_block.x === 1 && next_block.y === 1) ||
-              (previous_block.y === 1 && next_block.x === 1)
-            ) {
-              ctx.drawImage(sprites.body_br, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
-            }
+            bodySprite = sprites.body_horizontal;
+          } else if (
+            (previous_block.x === -1 && next_block.y === -1) ||
+            (previous_block.y === -1 && next_block.x === -1)
+          ) {
+            bodySprite = sprites.body_tl;
+          } else if (
+            (previous_block.x === -1 && next_block.y === 1) ||
+            (previous_block.y === 1 && next_block.x === -1)
+          ) {
+            bodySprite = sprites.body_bl;
+          } else if (
+            (previous_block.x === 1 && next_block.y === -1) ||
+            (previous_block.y === -1 && next_block.x === 1)
+          ) {
+            bodySprite = sprites.body_tr;
+          } else if (
+            (previous_block.x === 1 && next_block.y === 1) ||
+            (previous_block.y === 1 && next_block.x === 1)
+          ) {
+            bodySprite = sprites.body_br;
           }
+
+          if (isImageReady(bodySprite)) {
+            ctx.drawImage(bodySprite, x_pos, y_pos, CELL_SIZE, CELL_SIZE);
+            drawnSprite = true;
+          }
+        }
+
+        if (!drawnSprite) {
+          this.drawFallbackSegment(ctx, x_pos, y_pos, index);
         }
       }
       ctx.restore();
@@ -823,6 +844,39 @@ class Snake {
     this.new_block = true;
     this.bulges.push(0);
   }
+
+  /** Draw vector snake segment while PNG sprites are loading or unavailable. */
+  drawFallbackSegment(ctx, x_pos, y_pos, index) {
+    const pad = index === this.body.length - 1 ? 10 : 4;
+    const radius = index === 0 ? 18 : 14;
+    ctx.fillStyle = index === 0 ? '#4d73f8' : '#5f87ff';
+    ctx.beginPath();
+    ctx.roundRect(x_pos + pad, y_pos + pad, CELL_SIZE - pad * 2, CELL_SIZE - pad * 2, radius);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#334fb8';
+    ctx.stroke();
+
+    if (index === 0) {
+      const dir = this.direction.x !== 0 || this.direction.y !== 0 ? this.direction : DIR_RIGHT;
+      const cx = x_pos + CELL_SIZE / 2 + dir.x * 10;
+      const cy = y_pos + CELL_SIZE / 2 + dir.y * 10;
+      const perpX = -dir.y * 11;
+      const perpY = dir.x * 11;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx + perpX, cy + perpY, 6, 0, Math.PI * 2);
+      ctx.arc(cx - perpX, cy - perpY, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1b2440';
+      ctx.beginPath();
+      ctx.arc(cx + perpX + dir.x * 2, cy + perpY + dir.y * 2, 3, 0, Math.PI * 2);
+      ctx.arc(cx - perpX + dir.x * 2, cy - perpY + dir.y * 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 }
 
 // Fruit Class - Supports Custom Uploaded Human Photos & Default Themes!
@@ -831,6 +885,15 @@ class Fruit {
     this.pos = { x: 0, y: 0 };
     this.currentImage = null;
     this.randomize();
+  }
+
+  assignRandomImage() {
+    if (targetImageElements.length > 0) {
+      const idx = Math.floor(Math.random() * targetImageElements.length);
+      this.currentImage = targetImageElements[idx];
+    } else {
+      this.currentImage = null;
+    }
   }
 
   randomize(snakeBody = [], specialDotPos = null) {
@@ -848,12 +911,7 @@ class Fruit {
     }
 
     // Select random custom human photo if uploaded, otherwise use default
-    if (targetImageElements.length > 0) {
-      const idx = Math.floor(Math.random() * targetImageElements.length);
-      this.currentImage = targetImageElements[idx];
-    } else {
-      this.currentImage = null;
-    }
+    this.assignRandomImage();
   }
 
   draw(ctx, theme, now) {
@@ -964,8 +1022,21 @@ class Fruit {
       ctx.arc(0, 0, 44, 0, Math.PI * 2);
       ctx.fill();
 
-      if (sprites.apple) {
+      if (isImageReady(sprites.apple)) {
         ctx.drawImage(sprites.apple, -34, -34, 68, 68);
+      } else {
+        ctx.fillStyle = '#e63333';
+        ctx.beginPath();
+        ctx.arc(0, 2, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#991b1b';
+        ctx.stroke();
+
+        ctx.fillStyle = '#5bb82f';
+        ctx.beginPath();
+        ctx.ellipse(6, -24, 6, 12, Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       const twinkle = Math.sin(now * 0.008);
@@ -1323,11 +1394,18 @@ class GameController {
 
   queueDirection(dir) {
     audioManager.resume();
-    if (this.state === 'IDLE' || this.state === 'GAMEOVER') {
-      this.snake.reset();
-      this.fruit.randomize(this.snake.body);
-      this.snake.direction = { ...dir };
+    if (this.state === 'IDLE') {
+      this.snake.direction = dir.x === -1 && dir.y === 0 ? { ...DIR_RIGHT } : { ...dir };
       this.start();
+      vibrate(15);
+      return;
+    }
+
+    if (this.state === 'GAMEOVER') {
+      this.restart();
+      if (!(dir.x === -1 && dir.y === 0)) {
+        this.snake.direction = { ...dir };
+      }
       vibrate(15);
       return;
     }
@@ -1590,7 +1668,7 @@ class GameController {
     this.ctx.fillText(scoreText, scoreX, scoreY);
 
     // If custom human photo active, draw miniature circular avatar in score box
-    if (this.fruit.currentImage && this.fruit.currentImage.complete && this.fruit.currentImage.naturalWidth > 0) {
+    if (isImageReady(this.fruit.currentImage)) {
       const img = this.fruit.currentImage;
       const nw = img.naturalWidth || img.width;
       const nh = img.naturalHeight || img.height;
@@ -1611,7 +1689,7 @@ class GameController {
       this.ctx.lineWidth = 2;
       this.ctx.strokeStyle = '#384A0C';
       this.ctx.stroke();
-    } else if (sprites.apple) {
+    } else if (isImageReady(sprites.apple)) {
       this.ctx.drawImage(sprites.apple, appleLeft, appleTop, appleWidth, appleHeight);
     }
 
@@ -1621,56 +1699,60 @@ class GameController {
   }
 
   loop(timestamp) {
-    if (this.state === 'RUNNING') {
-      const elapsed = timestamp - this.lastTickTime;
-      if (elapsed >= currentSpeed) {
-        this.tick();
-        this.lastTickTime = timestamp;
+    try {
+      if (this.state === 'RUNNING') {
+        const elapsed = timestamp - this.lastTickTime;
+        if (elapsed >= currentSpeed) {
+          this.tick();
+          this.lastTickTime = timestamp;
+        }
       }
-    }
 
-    // Special Dot updates & expiry
-    if (this.specialDot.active) {
-      const expired = this.specialDot.update(timestamp, this.state !== 'RUNNING');
-      if (expired) {
-        const expX = this.specialDot.pos.x * CELL_SIZE;
-        const expY = this.specialDot.pos.y * CELL_SIZE;
-        this.particles.spawnSpecialExpireEffect(expX, expY);
-        this.lastSpecialDotTime = timestamp;
-        this.dotsSinceSpecial = 0;
-        this.targetDotsForSpecial = Math.floor(Math.random() * 3) + 4;
-        this.specialDotSpawnInterval = 18000 + Math.random() * 7000;
+      // Special Dot updates & expiry
+      if (this.specialDot.active) {
+        const expired = this.specialDot.update(timestamp, this.state !== 'RUNNING');
+        if (expired) {
+          const expX = this.specialDot.pos.x * CELL_SIZE;
+          const expY = this.specialDot.pos.y * CELL_SIZE;
+          this.particles.spawnSpecialExpireEffect(expX, expY);
+          this.lastSpecialDotTime = timestamp;
+          this.dotsSinceSpecial = 0;
+          this.targetDotsForSpecial = Math.floor(Math.random() * 3) + 4;
+          this.specialDotSpawnInterval = 18000 + Math.random() * 7000;
+        }
       }
-    }
-    this.checkSpecialDotSpawn(timestamp);
+      this.checkSpecialDotSpawn(timestamp);
 
-    this.particles.update();
+      this.particles.update();
 
-    this.ctx.save();
+      this.ctx.save();
 
-    if (this.shakeIntensity > 0) {
-      const shakeElapsed = timestamp - this.shakeStartTime;
-      if (shakeElapsed < this.shakeDuration) {
-        const progress = 1 - shakeElapsed / this.shakeDuration;
-        const curIntensity = this.shakeIntensity * progress;
-        const dx = (Math.random() - 0.5) * 2 * curIntensity;
-        const dy = (Math.random() - 0.5) * 2 * curIntensity;
-        this.ctx.translate(dx, dy);
-      } else {
-        this.shakeIntensity = 0;
+      if (this.shakeIntensity > 0) {
+        const shakeElapsed = timestamp - this.shakeStartTime;
+        if (shakeElapsed < this.shakeDuration) {
+          const progress = 1 - shakeElapsed / this.shakeDuration;
+          const curIntensity = this.shakeIntensity * progress;
+          const dx = (Math.random() - 0.5) * 2 * curIntensity;
+          const dy = (Math.random() - 0.5) * 2 * curIntensity;
+          this.ctx.translate(dx, dy);
+        } else {
+          this.shakeIntensity = 0;
+        }
       }
+
+      this.drawBoard(timestamp);
+      this.fruit.draw(this.ctx, activeTheme, timestamp);
+      this.specialDot.draw(this.ctx, activeTheme, timestamp);
+      this.snake.draw(this.ctx, activeTheme, timestamp);
+      this.particles.draw(this.ctx, activeTheme);
+      this.drawInCanvasScore();
+
+      this.ctx.restore();
+    } catch (err) {
+      console.error('Game loop frame error:', err);
+    } finally {
+      requestAnimationFrame(this.loop);
     }
-
-    this.drawBoard(timestamp);
-    this.fruit.draw(this.ctx, activeTheme, timestamp);
-    this.specialDot.draw(this.ctx, activeTheme, timestamp);
-    this.snake.draw(this.ctx, activeTheme, timestamp);
-    this.particles.draw(this.ctx, activeTheme);
-    this.drawInCanvasScore();
-
-    this.ctx.restore();
-
-    requestAnimationFrame(this.loop);
   }
 
   toggleSound() {
@@ -1783,8 +1865,10 @@ class GameController {
               else this.queueDirection(DIR_UP);
             }
           } else {
-            if (this.state === 'IDLE' || this.state === 'GAMEOVER') {
+            if (this.state === 'IDLE') {
               this.start();
+            } else if (this.state === 'GAMEOVER') {
+              this.restart();
             } else if (this.state === 'PAUSED') {
               this.resume();
             }
@@ -1811,18 +1895,23 @@ class GameController {
     bindDpadBtn('dpadLeft', DIR_LEFT);
     bindDpadBtn('dpadRight', DIR_RIGHT);
 
-    const attachButtonAction = (id, handler) => {
+    const attachButtonAction = (id, handler, useTouchPointerDown = true) => {
       const el = document.getElementById(id);
       if (!el) return;
+      let lastPointerTime = 0;
+      if (useTouchPointerDown) {
+        el.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+            e.preventDefault();
+            lastPointerTime = Date.now();
+            handler();
+          }
+        });
+      }
       el.addEventListener('click', (e) => {
         e.preventDefault();
+        if (Date.now() - lastPointerTime < 450) return;
         handler();
-      });
-      el.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
-          e.preventDefault();
-          handler();
-        }
       });
     };
 
@@ -1832,7 +1921,7 @@ class GameController {
     attachButtonAction('btnRestart', () => this.restart());
     attachButtonAction('btnPause', () => this.togglePause());
     attachButtonAction('btnSound', () => this.toggleSound());
-    attachButtonAction('btnFullscreen', () => this.toggleFullscreen());
+    attachButtonAction('btnFullscreen', () => this.toggleFullscreen(), false);
 
     const settingsDialog = document.getElementById('settingsDialog');
     const btnSettings = document.getElementById('btnSettings');

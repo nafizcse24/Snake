@@ -1,12 +1,8 @@
-const CACHE_NAME = 'snake-game-v2';
+const CACHE_NAME = 'snake-game-v3';
 const ASSETS_TO_CACHE = [
-  './',
-  './index.html',
-  './style.css',
-  './game.js',
-  './manifest.json',
   './Font/PoetsenOne-Regular.ttf',
-  './Sound/crunch.wav',
+  './Sound/eat.mp3',
+  './Sound/gameover.mp3',
   './Graphics/apple.png',
   './Graphics/body_bl.png',
   './Graphics/body_br.png',
@@ -36,7 +32,7 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
+      return Promise.allSettled(ASSETS_TO_CACHE.map((url) => cache.add(url)));
     }).then(() => self.skipWaiting())
   );
 });
@@ -56,13 +52,26 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  // Network-first for HTML / JS / CSS so Vercel updates apply immediately
+  if (event.request.mode === 'navigate' || event.request.destination === 'script' || event.request.destination === 'style') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-first for static media assets
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request).then((networkResponse) => {
-        return networkResponse;
-      });
-    }).catch(() => {
-      return caches.match('./index.html');
+      return cachedResponse || fetch(event.request);
     })
   );
 });
