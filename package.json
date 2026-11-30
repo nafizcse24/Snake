@@ -6,5 +6,8 @@
     "dev": "npx vite --host --port 5173",
     "build": "npx vite build",
     "preview": "npx vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
   }
 }
