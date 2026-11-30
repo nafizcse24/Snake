@@ -1,6 +1,7 @@
 {
   "name": "snake-game",
   "version": "1.0.0",
+  "type": "module",
   "description": "Classic Snake Game ported to a responsive web app",
   "scripts": {
     "dev": "npx vite --host --port 5173",

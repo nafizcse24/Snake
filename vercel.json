@@ -16,7 +16,7 @@
       ]
     },
     {
-      "source": "/(Graphics|Font|Sound)/(.*)",
+      "source": "/(Graphics|Font|Sound|Targets|special_dot)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
