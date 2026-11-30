@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#4d731e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Classic Snake game ported faithfully from Pygame to responsive web application.">
+  <title>Classic Snake Game</title>
+  
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="Graphics/apple.png">
+  <link rel="apple-touch-icon" href="Graphics/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Header & Scoreboard -->
+  <header class="app-header">
+    <div class="top-bar">
+      <h1 class="game-title">
+        <img src="Graphics/apple.png" alt="" class="title-icon" width="32" height="32">
+        <span>SNAKE</span>
+      </h1>
+      <div class="header-actions">
+        <button id="btnSound" class="icon-btn" aria-label="Toggle Sound" title="Sound On/Off">
+          <span id="soundIcon">🔊</span>
+        </button>
+        <button id="btnPause" class="icon-btn" aria-label="Pause Game" title="Pause Game (Space)">
+          <span id="pauseIcon">⏸</span>
+        </button>
+        <button id="btnRestart" class="icon-btn" aria-label="Restart Game" title="Restart Game (R)">
+          🔄
+        </button>
+        <button id="btnSettings" class="icon-btn" aria-label="Settings" title="Game Settings">
+          ⚙️
+        </button>
+        <button id="btnFullscreen" class="icon-btn" aria-label="Fullscreen" title="Toggle Fullscreen">
+          ⛶
+        </button>
+      </div>
+    </div>
+
+    <div class="scoreboard">
+      <div class="score-card">
+        <div class="score-card-label">
+          <img src="Graphics/apple.png" alt="Score" class="score-card-icon" width="20" height="20">
+          <span>Score</span>
+        </div>
+        <span id="currentScore" class="score-card-val">0</span>
+      </div>
+      <div class="score-card best">
+        <div class="score-card-label">
+          <span>🏆 Best</span>
+        </div>
+        <span id="highScore" class="score-card-val">0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Game Canvas Container -->
+  <main class="stage-container">
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="1024" height="1024"></canvas>
+
+      <!-- Start Overlay -->
+      <div id="startOverlay" class="game-overlay active">
+        <h2 class="overlay-title">CLASSIC SNAKE</h2>
+        <p class="overlay-subtitle">Classic Nokia Wrap-Around Mode! Screen edges wrap seamlessly — watch out for your tail!</p>
+        <button id="btnStartGame" class="action-btn">
+          ▶ PLAY NOW
+        </button>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pauseOverlay" class="game-overlay">
+        <h2 class="overlay-title">PAUSED</h2>
+        <p class="overlay-subtitle">Take a breather, the apple isn't going anywhere!</p>
+        <button id="btnResume" class="action-btn">
+          ▶ RESUME
+        </button>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="gameOverOverlay" class="game-overlay">
+        <h2 class="overlay-title" id="gameOverTitle">চুদলিংপং</h2>
+        <div class="overlay-stats">
+          <div class="stat-pill">
+            <span class="stat-pill-label">Score</span>
+            <span id="finalScore" class="stat-pill-val">0</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-pill-label">Best</span>
+            <span id="finalHighScore" class="stat-pill-val gold">0</span>
+          </div>
+        </div>
+        <p id="newRecordNotice" class="overlay-subtitle" style="display:none; color: var(--accent-gold); font-weight: bold;">
+          🎉 NEW HIGH SCORE! 🎉
+        </p>
+        <button id="btnPlayAgain" class="action-btn">
+          🔄 PLAY AGAIN
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- On-Screen Touch Controls (Mobile D-Pad) -->
+  <section class="touch-controls" id="touchControls" aria-label="Game Controls">
+    <div class="dpad">
+      <button class="dpad-btn dpad-up" id="dpadUp" aria-label="Up">▲</button>
+      <button class="dpad-btn dpad-left" id="dpadLeft" aria-label="Left">◀</button>
+      <div class="dpad-btn dpad-center" aria-hidden="true">•</div>
+      <button class="dpad-btn dpad-right" id="dpadRight" aria-label="Right">▶</button>
+      <button class="dpad-btn dpad-down" id="dpadDown" aria-label="Down">▼</button>
+    </div>
+  </section>
+
+  <!-- Desktop Keyboard Hints -->
+  <footer class="desktop-hints">
+    Use <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move • <kbd>Space</kbd> to pause • <kbd>R</kbd> to restart
+  </footer>
+
+  <!-- Settings Dialog -->
+  <dialog id="settingsDialog" class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">Settings</h3>
+      <button id="btnCloseSettings" class="close-btn" aria-label="Close Settings">✕</button>
+    </div>
+    <div class="modal-content">
+      <div>
+        <label><strong>Visual Theme</strong></label>
+        <div class="theme-selector" id="themeSelector">
+          <button class="theme-opt active" data-theme="garden">🌿 Garden</button>
+          <button class="theme-opt" data-theme="nokia">📱 Nokia 3310</button>
+          <button class="theme-opt" data-theme="neon">⚡ Cyber Neon</button>
+        </div>
+      </div>
+      <div>
+        <label><strong>Game Speed</strong></label>
+        <div class="speed-selector" id="speedSelector">
+          <button class="speed-opt" data-speed="200">Casual</button>
+          <button class="speed-opt active" data-speed="150">Classic</button>
+          <button class="speed-opt" data-speed="110">Fast</button>
+        </div>
+      </div>
+      <div>
+        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+          <span><strong>Visual Effects & Particles</strong></span>
+          <input type="checkbox" id="chkJuice" checked style="width: 1.2rem; height: 1.2rem; accent-color: var(--grass-light);">
+        </label>
+      </div>
+      <div>
+        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+          <span><strong>Screen Shake</strong></span>
+          <input type="checkbox" id="chkShake" checked style="width: 1.2rem; height: 1.2rem; accent-color: var(--grass-light);">
+        </label>
+      </div>
+      <div>
+        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+          <span><strong>Vibration / Haptics</strong></span>
+          <input type="checkbox" id="chkHaptics" checked style="width: 1.2rem; height: 1.2rem; accent-color: var(--grass-light);">
+        </label>
+      </div>
+      <div>
+        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+          <span><strong>Always Show D-Pad</strong></span>
+          <input type="checkbox" id="chkAlwaysDpad" style="width: 1.2rem; height: 1.2rem; accent-color: var(--grass-light);">
+        </label>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(err => {
+          console.log('SW registration error:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
