@@ -1246,6 +1246,7 @@ class GameController {
     if (this.snake.direction.x === 0 && this.snake.direction.y === 0) {
       this.snake.direction = { ...DIR_RIGHT };
     }
+    this.inputQueue = [];
     this.lastTickTime = performance.now();
   }
 
@@ -1315,9 +1316,9 @@ class GameController {
   }
 
   hideAllOverlays() {
-    this.startOverlay.classList.remove('active');
-    this.pauseOverlay.classList.remove('active');
-    this.gameOverOverlay.classList.remove('active');
+    if (this.startOverlay) this.startOverlay.classList.remove('active');
+    if (this.pauseOverlay) this.pauseOverlay.classList.remove('active');
+    if (this.gameOverOverlay) this.gameOverOverlay.classList.remove('active');
   }
 
   queueDirection(dir) {
@@ -1725,6 +1726,15 @@ class GameController {
           this.queueDirection(DIR_RIGHT);
           break;
         case ' ':
+        case 'Enter':
+          if (this.state === 'IDLE') {
+            this.start();
+          } else if (this.state === 'GAMEOVER') {
+            this.restart();
+          } else {
+            this.togglePause();
+          }
+          break;
         case 'p':
         case 'P':
           this.togglePause();
@@ -1801,13 +1811,28 @@ class GameController {
     bindDpadBtn('dpadLeft', DIR_LEFT);
     bindDpadBtn('dpadRight', DIR_RIGHT);
 
-    document.getElementById('btnStartGame').addEventListener('click', () => this.start());
-    document.getElementById('btnResume').addEventListener('click', () => this.resume());
-    document.getElementById('btnPlayAgain').addEventListener('click', () => this.restart());
-    document.getElementById('btnRestart').addEventListener('click', () => this.restart());
-    document.getElementById('btnPause').addEventListener('click', () => this.togglePause());
-    document.getElementById('btnSound').addEventListener('click', () => this.toggleSound());
-    document.getElementById('btnFullscreen').addEventListener('click', () => this.toggleFullscreen());
+    const attachButtonAction = (id, handler) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        handler();
+      });
+      el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+          e.preventDefault();
+          handler();
+        }
+      });
+    };
+
+    attachButtonAction('btnStartGame', () => this.start());
+    attachButtonAction('btnResume', () => this.resume());
+    attachButtonAction('btnPlayAgain', () => this.restart());
+    attachButtonAction('btnRestart', () => this.restart());
+    attachButtonAction('btnPause', () => this.togglePause());
+    attachButtonAction('btnSound', () => this.toggleSound());
+    attachButtonAction('btnFullscreen', () => this.toggleFullscreen());
 
     const settingsDialog = document.getElementById('settingsDialog');
     const btnSettings = document.getElementById('btnSettings');
@@ -1896,20 +1921,27 @@ class GameController {
   }
 }
 
-// Initialise Game after assets and fonts load
-window.addEventListener('DOMContentLoaded', async () => {
+// Initialise Game immediately so canvas, UI, and buttons respond without delay
+function initGameApp() {
   const canvas = document.getElementById('gameCanvas');
+  if (!canvas) return;
   canvas.width = CANVAS_WIDTH;
   canvas.height = CANVAS_HEIGHT;
 
-  try {
-    if (document.fonts) {
-      await document.fonts.ready;
-    }
-    await loadAssets();
-  } catch (err) {
-    console.warn('Asset loading warning:', err);
-  }
+  // Instantiate GameController immediately to ensure start button and controls work at once
+  window.gameInstance = new GameController(canvas);
 
-  new GameController(canvas);
-});
+  // Concurrently load fonts and media assets in background
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.catch(() => {});
+  }
+  loadAssets().catch((err) => {
+    console.warn('Asset loading warning:', err);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initGameApp);
+} else {
+  initGameApp();
+}
